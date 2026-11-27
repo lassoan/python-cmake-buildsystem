@@ -128,6 +128,21 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PYCONFIG_BUILD_DIR}/pyconfig.h ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC/pyconfig.h
         COMMENT "Copying 'pyconfig.h' to '${BIN_INSTALL_DIR}/${CMAKE_CFG_INTDIR}/PC'"
         )
+    # In a build tree, sysconfig uses the directory of the executable as "srcdir"
+    # and "{srcdir}/Include" as the include directory (used for example to build
+    # extension modules with the interpreter of the build tree).
+    add_custom_command(TARGET python POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${SRC_DIR}/Include ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/Include
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SRC_DIR}/pyconfig.h.in ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/pyconfig.h.in
+        COMMENT "Copying 'Include' to '${BIN_INSTALL_DIR}/${CMAKE_CFG_INTDIR}'"
+        )
+    if(EXISTS ${SRC_DIR}/PC/pyconfig.h.in)
+        # Python 3.13
+        add_custom_command(TARGET python POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SRC_DIR}/PC/pyconfig.h.in ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC/pyconfig.h.in
+            )
+    endif()
     if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
         # Starting with Python 3.13, "get_config_h_filename()" looks for it
         # along side the executable in a build tree.
