@@ -70,6 +70,11 @@ prefix=         @CMAKE_INSTALL_PREFIX@
 # Install prefix for architecture-dependent files
 exec_prefix=    ${prefix}
 
+# Prefixes where the files are expected at runtime, which differ from the install
+# prefixes for some cross-compiled builds (used by sysconfig since Python 3.14)
+host_prefix=    ${prefix}
+host_exec_prefix=       ${exec_prefix}
+
 # Install prefix for data files
 datarootdir=    ${prefix}/share
 
