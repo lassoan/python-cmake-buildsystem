@@ -1131,5 +1131,11 @@ if(NOT BUILD_LIBPYTHON_SHARED)
         install(TARGETS libpython-static
             ARCHIVE DESTINATION ${PYTHONHOME}/config/
             COMPONENT Development)
+        if(NOT LIB_CONFIG_INSTALL_DIR STREQUAL "${PYTHONHOME}/config")
+            # Like CPython, also install it in LIBPL (where the Makefile is installed)
+            install(TARGETS libpython-static
+                ARCHIVE DESTINATION ${LIB_CONFIG_INSTALL_DIR}
+                COMPONENT Development)
+        endif()
     endif()
 endif()

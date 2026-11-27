@@ -197,7 +197,8 @@ EXTRAMACHDEPPATH=
 
 # Install the library and miscellaneous stuff needed for extending/embedding
 # This goes into $(exec_prefix)
-LIBPL=		$(LIBP)/config
+# Directory where the Makefile is installed (see LIB_CONFIG_INSTALL_DIR), like CPython
+LIBPL=		$(LIBP)/config-$(LDVERSION)
 
 # pkgconfig directory
 LIBPC=		$(LIBDIR)/pkgconfig
