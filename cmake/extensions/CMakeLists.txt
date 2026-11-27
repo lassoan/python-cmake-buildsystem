@@ -528,12 +528,19 @@ add_python_extension(_sysconfig ALWAYS_BUILTIN
         _sysconfig.c
 )
 
+# Reading the memory of another process requires process_vm_readv() on Linux and
+# Android (API level >= 23), see "Py_SUPPORTS_REMOTE_DEBUG" in "pycore_ceval.h".
+set(HAS_REMOTE_MEMORY_ACCESS 1)
+if(UNIX AND NOT APPLE AND NOT HAVE_PROCESS_VM_READV)
+    set(HAS_REMOTE_MEMORY_ACCESS 0)
+endif()
 add_python_extension(_testexternalinspection
     REQUIRES
         IS_PY3_13_OR_GREATER
         IS_PY_LESS_3_14
         BUILD_TESTING
         UNIX
+        HAS_REMOTE_MEMORY_ACCESS
     SOURCES
         _testexternalinspection.c
 )
@@ -542,6 +549,7 @@ add_python_extension(_testexternalinspection
 add_python_extension(_remote_debugging
     REQUIRES
         IS_PY3_14_OR_GREATER
+        HAS_REMOTE_MEMORY_ACCESS
     SOURCES
         _remote_debugging_module.c
 )

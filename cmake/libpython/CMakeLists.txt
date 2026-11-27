@@ -541,6 +541,11 @@ endif()
 if(UNIX)
     list(APPEND LIBPYTHON_TARGET_LIBRARIES ${LIBUTIL_LIBRARIES} ${M_LIBRARIES})
 endif()
+if(ANDROID AND PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    # For __android_log_write() used to redirect stdout and stderr to the Android
+    # log (see "Python/pylifecycle.c")
+    list(APPEND LIBPYTHON_TARGET_LIBRARIES log)
+endif()
 if(WIN32)
     list(APPEND LIBPYTHON_TARGET_LIBRARIES
       ws2_32 # Required by signalmodule
