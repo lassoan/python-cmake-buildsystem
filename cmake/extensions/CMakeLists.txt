@@ -580,6 +580,31 @@ add_python_extension(_interpqueues ${WIN32_BUILTIN}
         _interpqueuesmodule.c
 )
 
+# C accelerators of the zoneinfo (Python >= 3.9) and statistics (Python >= 3.10) modules
+set(HAS_ZONEINFO_MODULE_SRC 0)
+if(EXISTS ${SRC_DIR}/Modules/_zoneinfo.c)
+    set(HAS_ZONEINFO_MODULE_SRC 1)
+endif()
+add_python_extension(_zoneinfo
+    REQUIRES
+        HAS_ZONEINFO_MODULE_SRC
+    SOURCES
+        _zoneinfo.c
+)
+set(HAS_STATISTICS_MODULE_SRC 0)
+if(EXISTS ${SRC_DIR}/Modules/_statisticsmodule.c)
+    set(HAS_STATISTICS_MODULE_SRC 1)
+endif()
+add_python_extension(_statistics ${WIN32_BUILTIN}
+    REQUIRES
+        HAS_STATISTICS_MODULE_SRC
+        HAVE_LIBM
+    SOURCES
+        _statisticsmodule.c
+    LIBRARIES
+        ${M_LIBRARIES}
+)
+
 # UNIX-only extensions
 add_python_extension(fcntl REQUIRES UNIX SOURCES fcntlmodule.c)
 add_python_extension(grp REQUIRES UNIX SOURCES grpmodule.c)
@@ -681,6 +706,14 @@ add_python_extension(msvcrt REQUIRES MSVC BUILTIN SOURCES ${SRC_DIR}/PC/msvcrtmo
 add_python_extension(nt REQUIRES WIN32 ALWAYS_BUILTIN SOURCES posixmodule.c)
 
 add_python_extension(winreg REQUIRES WIN32 BUILTIN SOURCES ${SRC_DIR}/PC/winreg.c)
+add_python_extension(winsound
+    REQUIRES
+        WIN32
+    SOURCES
+        ${SRC_DIR}/PC/winsound.c
+    LIBRARIES
+        winmm
+)
 
 # Python3: Windows-only extensions
 add_python_extension(_overlapped
