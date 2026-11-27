@@ -826,6 +826,12 @@ if(
       set(ffi_building 1)
       set(ffi_static_build 1)
     endif()
+    # Like CPython (see "PCbuild/_ctypes.vcxproj"), define "FFI_BUILDING" for
+    # Python < 3.11, so that the ffi_type_* variables are not declared as
+    # dllimport: their addresses are used to initialize static data.
+    if(WIN32 AND PY_VERSION VERSION_LESS "3.11")
+      set(ffi_building 1)
+    endif()
     add_python_extension(_ctypes
         REQUIRES
             LibFFI_INCLUDE_DIR

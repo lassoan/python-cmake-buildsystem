@@ -169,6 +169,14 @@ options on the commandline with `-DOPTION=VALUE`, or use the "ccmake" gui.
   INSTALL_TEST=ON|OFF (defaults to ON)
     If enabled, install test files.
 
+  COPY_LibFFI_DLLS=ON|OFF (defaults to OFF, Windows only)
+    If enabled, copy the libffi DLL next to the _ctypes extension module (or
+    next to the python executable if it is builtin), in the build tree and in
+    the install tree, as CPython does. The DLL is the "*ffi*.dll" file found
+    next to LibFFI_LIBRARY (or in "../bin"), or those listed in LibFFI_DLLS.
+    For example, use the libffi of CPython (see "PCbuild/get_externals.bat")
+    by setting LibFFI_INCLUDE_DIR and LibFFI_LIBRARY.
+
   COPY_OpenSSL_DLLS=ON|OFF (defaults to OFF, Windows only)
     If enabled, copy the OpenSSL DLLs next to the _ssl and _hashlib extension
     modules, or next to the python executable if these modules are builtin,

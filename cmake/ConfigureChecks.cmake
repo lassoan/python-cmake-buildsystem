@@ -83,7 +83,7 @@ message(STATUS "EXPAT_INCLUDE_DIRS=${EXPAT_INCLUDE_DIRS}")
 
 if(USE_SYSTEM_LibFFI)
     find_path(LibFFI_INCLUDE_DIR ffi.h)
-    find_library(LibFFI_LIBRARY NAMES ffi libffi)
+    find_library(LibFFI_LIBRARY NAMES ffi libffi libffi-8 libffi-7) # libffi-N: CPython builds for Windows
     message(STATUS "LibFFI_INCLUDE_DIR=${LibFFI_INCLUDE_DIR}")
     message(STATUS "LibFFI_LIBRARY=${LibFFI_LIBRARY}")
 endif()
