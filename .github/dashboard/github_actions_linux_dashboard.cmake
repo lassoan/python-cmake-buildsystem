@@ -60,5 +60,11 @@ CMAKE_TOOLCHAIN_FILE:FILEPATH=$ENV{CMAKE_TOOLCHAIN_FILE}
 ")
 endif()
 
+# Additional cache entries (e.g. "WITH_FREE_THREADING:BOOL=ON"), one per line
+if(NOT "$ENV{DASHBOARD_EXTRA_CACHE}" STREQUAL "")
+  string(APPEND dashboard_cache "$ENV{DASHBOARD_EXTRA_CACHE}
+")
+endif()
+
 # Include driver script
 include(${_workspace}/scripts/python_common.cmake)

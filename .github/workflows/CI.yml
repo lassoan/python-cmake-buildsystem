@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         runs-on: [macos-latest]
-        python-version: [3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10]
+        python-version: [3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10, 3.13.18, 3.14.10]
         include:
           - runs-on: macos-latest
             c-compiler: "clang"
@@ -24,8 +24,18 @@ jobs:
             initial-dashboard-cache: |
               CMAKE_OSX_DEPLOYMENT_TARGET:STRING=10.13
               OPENSSL_ROOT_DIR:PATH=/opt/homebrew/opt/openssl@3
+          # Free-threaded build (PEP 703)
+          - runs-on: macos-latest
+            python-version: 3.14.10
+            name-suffix: "-freethreading"
+            c-compiler: "clang"
+            cxx-compiler: "clang++"
+            initial-dashboard-cache: |
+              CMAKE_OSX_DEPLOYMENT_TARGET:STRING=10.13
+              OPENSSL_ROOT_DIR:PATH=/opt/homebrew/opt/openssl@3
+              WITH_FREE_THREADING:BOOL=ON
 
-    name: python-${{ matrix.python-version }}-${{ matrix.runs-on }}
+    name: python-${{ matrix.python-version }}-${{ matrix.runs-on }}${{ matrix.name-suffix }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -74,9 +84,15 @@ jobs:
       fail-fast: false
       matrix:
         python-arch: [x64, x86]
-        python-version: [3.6.15, 3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10]
+        python-version: [3.6.15, 3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10, 3.13.18, 3.14.10]
+        include:
+          # Free-threaded build (PEP 703)
+          - python-arch: x64
+            python-version: 3.14.10
+            name-suffix: "-freethreading"
+            extra-cache: "WITH_FREE_THREADING:BOOL=ON"
 
-    name: python-${{ matrix.python-version }}-linux-${{ matrix.python-arch }}
+    name: python-${{ matrix.python-version }}-linux-${{ matrix.python-arch }}${{ matrix.name-suffix }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -97,6 +113,7 @@ jobs:
           libreadline-dev \
           libsqlite3-dev \
           libssl-dev \
+          libzstd-dev \
           tcl-dev \
           tk-dev
 
@@ -112,6 +129,7 @@ jobs:
       run: ctest --timeout 360 -S src/.github/dashboard/github_actions_linux_dashboard.cmake -VV
       env:
         PY_VERSION: ${{ matrix.python-version }}
+        DASHBOARD_EXTRA_CACHE: ${{ matrix.extra-cache }}
 
   # Same builds as the "build-test-python-win" jobs of .circleci/config.yml,
   # with a newer version of Visual Studio.
@@ -122,7 +140,7 @@ jobs:
       matrix:
         runs-on: [windows-2022]
         python-arch: [x64]
-        python-version: [3.6.15, 3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10]
+        python-version: [3.6.15, 3.7.17, 3.8.20, 3.9.22, 3.10.17, 3.11.12, 3.12.10, 3.13.18, 3.14.10]
         generator: ["Visual Studio 17 2022"]
         include:
           # Windows on ARM: CPython supports it since Python 3.11.
@@ -135,6 +153,21 @@ jobs:
             python-arch: ARM64
             python-version: 3.12.10
             generator: "Visual Studio 18 2026"
+          - runs-on: windows-11-arm
+            python-arch: ARM64
+            python-version: 3.13.18
+            generator: "Visual Studio 18 2026"
+          - runs-on: windows-11-arm
+            python-arch: ARM64
+            python-version: 3.14.10
+            generator: "Visual Studio 18 2026"
+          # Free-threaded build (PEP 703)
+          - runs-on: windows-2022
+            python-arch: x64
+            python-version: 3.14.10
+            generator: "Visual Studio 17 2022"
+            name-suffix: "-freethreading"
+            extra-cache: "WITH_FREE_THREADING:BOOL=ON"
           # ARM64EC (x64 compatible code running natively on ARM64) is supported
           # for Python 3.12 (see patches/3.12). ARM64EC binaries can only run on
           # Windows ARM64.
@@ -143,7 +176,7 @@ jobs:
             python-version: 3.12.10
             generator: "Visual Studio 18 2026"
 
-    name: python-${{ matrix.python-version }}-windows-${{ matrix.python-arch }}
+    name: python-${{ matrix.python-version }}-windows-${{ matrix.python-arch }}${{ matrix.name-suffix }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -240,6 +273,7 @@ jobs:
         CONFIGURATION: Release
         GENERATOR: ${{ matrix.generator }}
         PLATFORM: ${{ matrix.python-arch }}
+        DASHBOARD_EXTRA_CACHE: ${{ matrix.extra-cache }}
         OPENSSL_ROOT_DIR: ${{ matrix.python-arch == 'ARM64EC' && format('{0}\openssl-install', github.workspace) || matrix.python-arch == 'x64' && format('{0}\openssl-bin\amd64', github.workspace) || '' }}
 
     # The dashboard script reports build and test results to CDash without

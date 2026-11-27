@@ -64,5 +64,11 @@ if(NOT "$ENV{OPENSSL_ROOT_DIR}" STREQUAL "")
 ")
 endif()
 
+# Additional cache entries (e.g. "WITH_FREE_THREADING:BOOL=ON"), one per line
+if(NOT "$ENV{DASHBOARD_EXTRA_CACHE}" STREQUAL "")
+  string(APPEND dashboard_cache "$ENV{DASHBOARD_EXTRA_CACHE}
+")
+endif()
+
 # Include driver script
 include(${_workspace}/scripts/python_common.cmake)
