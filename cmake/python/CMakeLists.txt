@@ -207,7 +207,8 @@ if(UNIX)
         ${_extra_commands}
         COMMENT "Relocate ${_sysconfigdata_py} and update pybuilddir.txt"
         WORKING_DIRECTORY ${BIN_BUILD_DIR}
-        DEPENDS python
+        # The sysconfig data is generated from the Makefile and pyconfig.h
+        DEPENDS python ${BIN_BUILD_DIR}/Makefile ${PYCONFIG_BUILD_DIR}/pyconfig.h
         )
     add_custom_target(update_sysconfig ALL
         DEPENDS ${_sysconfig_outputs}
