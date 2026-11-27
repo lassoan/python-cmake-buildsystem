@@ -40,5 +40,13 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different
   ${PYTHON_BINARY_DIR}/${EXTENSION_INSTALL_DIR}/${SYSCONFIGDATA_PY}
   )
 
+# Copy SYSCONFIG_VARS_JSON (Python >= 3.14)
+if(DEFINED SYSCONFIG_VARS_JSON)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${BIN_BUILD_DIR}/${PYBUILDDIR}/${SYSCONFIG_VARS_JSON}
+    ${PYTHON_BINARY_DIR}/${EXTENSION_INSTALL_DIR}/${SYSCONFIG_VARS_JSON}
+    )
+endif()
+
 # Create new file
 file(WRITE "${_pybuilddir}" "${EXTENSION_INSTALL_DIR}")

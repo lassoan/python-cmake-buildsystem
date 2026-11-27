@@ -37,6 +37,8 @@ endforeach()
 
 # Generate grammar tables in install directory
 # XXX Should a custom target be added to generate file at built time ?
+# lib2to3 was removed in Python 3.13
+if(PY_VERSION VERSION_LESS "3.13")
 install(CODE "find_program(
   PYTHON_EXECUTABLE python
   HINTS \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${BIN_INSTALL_DIR}
@@ -54,3 +56,4 @@ execute_process(COMMAND \${wrapper} \${PYTHON_EXECUTABLE} -m lib2to3.pgen2.drive
 execute_process(COMMAND \${wrapper} \${PYTHON_EXECUTABLE} -m lib2to3.pgen2.driver
   \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${PYTHONHOME}/lib2to3/PatternGrammar.txt)
 ")
+endif()

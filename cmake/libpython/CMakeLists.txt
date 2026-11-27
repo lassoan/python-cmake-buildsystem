@@ -18,8 +18,8 @@ if(UNIX)
     )
     set(PYTHONPATH "${EXTRA_PYTHONPATH}:lib-dynload:plat-${PY_PLATFORM}")
     if(PY_VERSION VERSION_GREATER_EQUAL "3.11")
-        set(PYTHONPATH "${PYTHONPATH}:lib/python${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}")
-        set(PYTHONPATH "${PYTHONPATH}:lib/python${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}/lib-dynload")
+        set(PYTHONPATH "${PYTHONPATH}:lib/python${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}${ABI_THREAD}")
+        set(PYTHONPATH "${PYTHONPATH}:lib/python${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}${ABI_THREAD}/lib-dynload")
     endif()
     if(ENABLE_TKINTER)
         set(PYTHONPATH "${PYTHONPATH}:lib-tk")
@@ -78,7 +78,7 @@ if(WIN32 AND PY_VERSION VERSION_LESS "3.11")
         PROPERTY COMPILE_DEFINITIONS
             "LANDMARK=${_wide_char_modifier}\"${PYTHONHOME_ESCAPED}\\\\os.py\""
             "PYTHONPATH=${_wide_char_modifier}\"${PYTHONPATH}\""
-            "PY3_DLLNAME=${_wide_char_modifier}\"python3$<$<CONFIG:Debug>:_d>\""
+            "PY3_DLLNAME=${_wide_char_modifier}\"${LIBPYTHON3}$<$<CONFIG:Debug>:_d>\""
     )
 endif()
 
@@ -95,7 +95,9 @@ set(PARSER_COMMON_SOURCES # Equivalent to POBJS in Makefile.pre
     # Introduced in Python 3.8
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>:${SRC_DIR}/Parser/myreadline.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>:${SRC_DIR}/Parser/token.c>
-    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>:${SRC_DIR}/Parser/tokenizer.c>
+
+    # Introduced in Python 3.8 and removed in Python 3.13
+    $<$<AND:$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>,$<VERSION_LESS:${PY_VERSION},3.13>>:${SRC_DIR}/Parser/tokenizer.c>
 
     # Introduced in Python 3.8 and removed in Python 3.10
     $<$<AND:$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>,$<VERSION_LESS:${PY_VERSION},3.10>>:${SRC_DIR}/Parser/parsetok.c>
@@ -120,6 +122,16 @@ set(PARSER_COMMON_SOURCES # Equivalent to POBJS in Makefile.pre
     # Introduced in Python 3.11
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.11>:${SRC_DIR}/Parser/action_helpers.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.11>:${SRC_DIR}/Parser/pegen_errors.c>
+
+    # Introduced in Python 3.13 (Parser/tokenizer.c was split)
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/buffer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/lexer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/state.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/file_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/helpers.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/readline_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/string_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/utf8_tokenizer.c>
 )
 
 set(OBJECT_COMMON_SOURCES # Equivalent to OBJECT_OBJS in Makefile.pre
@@ -174,8 +186,10 @@ set(OBJECT_COMMON_SOURCES # Equivalent to OBJECT_OBJS in Makefile.pre
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>:${SRC_DIR}/Objects/call.c>
 
     # Introduced in Python 3.8
-    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>:${SRC_DIR}/Objects/interpreteridobject.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>:${SRC_DIR}/Objects/picklebufobject.c>
+
+    # Introduced in Python 3.8 and removed in Python 3.13
+    $<$<AND:$<VERSION_GREATER_EQUAL:${PY_VERSION},3.8>,$<VERSION_LESS:${PY_VERSION},3.13>>:${SRC_DIR}/Objects/interpreteridobject.c>
 
     # Introduced in Python 3.9
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.9>:${SRC_DIR}/Objects/genericaliasobject.c>
@@ -185,6 +199,10 @@ set(OBJECT_COMMON_SOURCES # Equivalent to OBJECT_OBJS in Makefile.pre
 
     # Introduced in Python 3.12
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Objects/typevarobject.c>
+
+    # Introduced in Python 3.14
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Objects/interpolationobject.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Objects/templateobject.c>
 )
 
 if(CMAKE_C_COMPILER_ID MATCHES GNU)
@@ -225,7 +243,7 @@ elseif(WIN32)
     set_property(
         SOURCE ${SRC_DIR}/Python/dynload_win.c
         PROPERTY COMPILE_DEFINITIONS
-            "PY3_DLLNAME=${_wide_char_modifier}\"python3$<$<CONFIG:Debug>:_d>\"" # Python 3.11
+            "PY3_DLLNAME=${_wide_char_modifier}\"${LIBPYTHON3}$<$<CONFIG:Debug>:_d>\"" # Python 3.11
         )
 endif()
 
@@ -282,7 +300,7 @@ set(PYTHON_COMMON_SOURCES
     $<$<VERSION_LESS:${PY_VERSION},3.7>:${SRC_DIR}/Python/random.c>
 
     # Introduced in Python 3.7
-    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>:${SRC_DIR}/Python/ast_opt.c>
+    $<$<AND:$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>,$<VERSION_LESS:${PY_VERSION},3.14>>:${SRC_DIR}/Python/ast_opt.c> # Renamed to ast_preprocess.c in Python 3.14
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>:${SRC_DIR}/Python/ast_unparse.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>:${SRC_DIR}/Python/bootstrap_hash.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.7>:${SRC_DIR}/Python/context.c>
@@ -315,6 +333,33 @@ set(PYTHON_COMMON_SOURCES
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/legacy_tracing.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/perf_trampoline.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/tracemalloc.c>
+
+    # Introduced in Python 3.13
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/brc.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/critical_section.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/crossinterp.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc_free_threading.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc_gil.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/instruction_sequence.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/interpconfig.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/jit.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/lock.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/object_stack.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/optimizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/optimizer_analysis.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/optimizer_symbols.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/parking_lot.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/perf_jit_trampoline.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/qsbr.c>
+
+    # Introduced in Python 3.14
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/ast_preprocess.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/codegen.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/index_pool.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/remote_debugging.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/stackrefs.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:${SRC_DIR}/Python/uniqueid.c>
 )
 
 if(UNIX)
@@ -336,11 +381,17 @@ if(UNIX OR MINGW)
     )
 endif()
 if(UNIX OR MINGW OR PY_VERSION VERSION_GREATER_EQUAL "3.11")
+    # Like CPython, do not define "sys.abiflags" on Windows (checked by "test_sys"
+    # starting with Python 3.14).
+    set(_sysmodule_abiflags ABIFLAGS="${ABIFLAGS}")
+    if(WIN32 AND NOT MINGW AND PY_VERSION VERSION_GREATER_EQUAL "3.14")
+        set(_sysmodule_abiflags)
+    endif()
     set_property(
         SOURCE ${SRC_DIR}/Python/sysmodule.c
         PROPERTY COMPILE_DEFINITIONS
             VPATH="..\\\\.." # Python 3.11
-            ABIFLAGS="${ABIFLAGS}"
+            ${_sysmodule_abiflags}
         )
 endif()
 
@@ -350,7 +401,7 @@ if(WIN32 AND "${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}" VERSION_EQUAL "3.10")
     set_property(
         SOURCE ${SRC_DIR}/Python/pathconfig.c
         PROPERTY COMPILE_DEFINITIONS
-            "PY3_DLLNAME=${_wide_char_modifier}\"python3$<$<CONFIG:Debug>:_d>\""
+            "PY3_DLLNAME=${_wide_char_modifier}\"${LIBPYTHON3}$<$<CONFIG:Debug>:_d>\""
         )
 endif()
 
@@ -755,7 +806,9 @@ add_custom_target(freeze_modules DEPENDS
 
 set(LIBPYTHON_DEEPFREEZE_SOURCES )
 
-if(PY_VERSION VERSION_GREATER_EQUAL "3.11")
+# Deepfreeze was introduced in Python 3.11 and removed in Python 3.13. Starting
+# with Python 3.13, "Python/frozen.c" directly includes the frozen modules.
+if(PY_VERSION VERSION_GREATER_EQUAL "3.11" AND PY_VERSION VERSION_LESS "3.13")
 
 # Build _bootstrap_python executable
 add_executable(_bootstrap_python
@@ -1015,7 +1068,7 @@ if(BUILD_LIBPYTHON_SHARED)
             $<$<VERSION_LESS:${PY_VERSION},3.10>:${SRC_DIR}/PC/python3.def>
         )
         set_target_properties(${targetname} PROPERTIES
-            OUTPUT_NAME python3
+            OUTPUT_NAME ${LIBPYTHON3}
             LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
             RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
             INSTALL_NAME_DIR ${CMAKE_INSTALL_PREFIX}/${LIBPYTHON_LIBDIR}
@@ -1035,7 +1088,7 @@ if(BUILD_LIBPYTHON_SHARED)
             set_property(
                 SOURCE ${SRC_DIR}/PC/python3dll.c
                 PROPERTY COMPILE_DEFINITIONS
-                    "PYTHON_DLL_NAME=\"python${PY_VERSION_MAJOR}${PY_VERSION_MINOR}$<$<CONFIG:Debug>:_d>\""
+                    "PYTHON_DLL_NAME=\"${LIBPYTHON}$<$<CONFIG:Debug>:_d>\""
                 )
         endif()
     endif()

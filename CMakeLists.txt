@@ -544,12 +544,42 @@ else()
     endif()
 endif()
 
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    option(WITH_FREE_THREADING "Build the free-threaded version of Python, without the global interpreter lock (PEP 703)" OFF)
+    option(WITH_MIMALLOC "Use the mimalloc memory allocator (always used on Windows and in free-threaded builds)" ON)
+    if(WITH_FREE_THREADING AND NOT WITH_MIMALLOC)
+        message(FATAL_ERROR "WITH_FREE_THREADING requires WITH_MIMALLOC")
+    endif()
+else()
+    foreach(_option IN ITEMS WITH_FREE_THREADING WITH_MIMALLOC)
+        if(DEFINED ${_option})
+            message(AUTHOR_WARNING "${_option} option is *NOT* supported with Python < 3.13. Current version is ${PY_VERSION}")
+        endif()
+    endforeach()
+    set(WITH_FREE_THREADING OFF)
+    set(WITH_MIMALLOC OFF)
+endif()
+set(Py_GIL_DISABLED ${WITH_FREE_THREADING})
+
 # This is the major version number of Python
 set(LIBPYTHON_VERSION ${PY_VERSION_MAJOR}.${PY_VERSION_MINOR})
 if(WIN32)
     set(LIBPYTHON_VERSION ${PY_VERSION_MAJOR}${PY_VERSION_MINOR})
 endif()
 set(LIBPYTHON python${LIBPYTHON_VERSION})
+# Name of the stable ABI library on Windows
+set(LIBPYTHON3 python3)
+
+# Free-threaded builds (Python >= 3.13) use a different name for the library and,
+# on Unix, for the directory of the standard library (e.g. "lib/python3.13t").
+set(ABI_THREAD "")
+if(WITH_FREE_THREADING)
+    set(ABI_THREAD "t")
+    if(WIN32)
+        set(LIBPYTHON "${LIBPYTHON}${ABI_THREAD}")
+        set(LIBPYTHON3 "${LIBPYTHON3}${ABI_THREAD}")
+    endif()
+endif()
 
 # Proceed to the configure checks
 include(cmake/ConfigureChecks.cmake)
@@ -565,7 +595,7 @@ if(USE_LIB64)
 endif()
 set(PYTHONHOME "${LIBDIR}")
 if(UNIX)
-    set(PYTHONHOME "${PYTHONHOME}/${LIBPYTHON}")
+    set(PYTHONHOME "${PYTHONHOME}/${LIBPYTHON}${ABI_THREAD}")
 endif()
 
 # Install tree directory
@@ -623,6 +653,34 @@ elseif(WIN32)
                                           # in 'Lib/sysconfig.py'
     if(MINGW)
       set(PYCONFIG_BUILD_DIR cmake/config-mingw)
+    elseif(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+      # Starting with Python 3.13, 'pyconfig.h' defines Py_GIL_DISABLED in
+      # free-threaded builds. It is generated from 'PC/pyconfig.h.in' in Python 3.13
+      # and from 'PC/pyconfig.h' in Python >= 3.14, where it is otherwise expected
+      # to be passed on the command line.
+      set(PYCONFIG_BUILD_DIR ${PROJECT_BINARY_DIR}/PC)
+      if(EXISTS ${SRC_DIR}/PC/pyconfig.h.in)
+        file(READ ${SRC_DIR}/PC/pyconfig.h.in _pyconfig)
+        if(WITH_FREE_THREADING)
+          string(REPLACE "/* #define Py_GIL_DISABLED 1 */" "#define Py_GIL_DISABLED 1" _pyconfig "${_pyconfig}")
+        endif()
+      else()
+        file(READ ${SRC_DIR}/PC/pyconfig.h _pyconfig)
+        if(WITH_FREE_THREADING)
+          string(REPLACE "#define Py_CONFIG_H\n" "#define Py_CONFIG_H\n\n#ifndef Py_GIL_DISABLED\n#define Py_GIL_DISABLED 1\n#endif\n" _pyconfig "${_pyconfig}")
+        endif()
+      endif()
+      if(WITH_FREE_THREADING AND NOT _pyconfig MATCHES "\n#(define|ifndef) Py_GIL_DISABLED")
+        message(FATAL_ERROR "Failed to define Py_GIL_DISABLED in pyconfig.h")
+      endif()
+      if(WITH_FREE_THREADING AND EXISTS ${SRC_DIR}/PC/pyconfig.h)
+        # Sources located in "PC/" find "PC/pyconfig.h" before the generated one,
+        # so also define it on the command line like CPython does.
+        add_compile_definitions(Py_GIL_DISABLED=1)
+      endif()
+      # Only update the file if its content changed to avoid unnecessary rebuilds
+      file(WRITE ${PROJECT_BINARY_DIR}/CMakeFiles/pyconfig.h.tmp "${_pyconfig}")
+      configure_file(${PROJECT_BINARY_DIR}/CMakeFiles/pyconfig.h.tmp ${PYCONFIG_BUILD_DIR}/pyconfig.h COPYONLY)
     endif()
 endif()
 
@@ -639,6 +697,14 @@ include_directories(${INCLUDE_BUILD_DIR}/internal)
 include_directories(${PYCONFIG_BUILD_DIR})
 include_directories(${SRC_DIR}/Python)
 include_directories(${SRC_DIR}) # Introduced in Python 3.11 for "Python/frozen_modules/.h"
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    include_directories(${INCLUDE_BUILD_DIR}/internal/mimalloc) # For "mimalloc.h"
+    if(WIN32 AND NOT PYCONFIG_BUILD_DIR STREQUAL "${SRC_DIR}/PC")
+        # For "errmap.h" and other headers that used to be found along side "pyconfig.h".
+        # It is added after PYCONFIG_BUILD_DIR so that the generated "pyconfig.h" is used.
+        include_directories(${SRC_DIR}/PC)
+    endif()
+endif()
 
 # Set cflags used by all components
 if(CMAKE_C_COMPILER_ID MATCHES GNU)
@@ -759,10 +825,12 @@ if(COPY_OpenSSL_DLLS AND OPENSSL_INCLUDE_DIR AND OPENSSL_LIBRARIES)
     endif()
 endif()
 
-# Ensure the "_testcapi" extension introduced in Python 3.12 can find
-# find "Python3.lib" as it is specified in "PC/pyconfig." using
-# `pragma comment(lib,"python3.lib")`.
-if(WIN32 AND TARGET extension_testcapi)
+# Ensure the extensions defining Py_LIMITED_API in their sources ("_testcapi"
+# introduced in Python 3.12, "_testlimitedcapi" and "_testclinic_limited"
+# introduced in Python 3.13) can find "Python3.lib" as it is specified in
+# "PC/pyconfig.h" using `pragma comment(lib,"python3.lib")`.
+foreach(_target IN ITEMS extension_testcapi extension_testlimitedcapi extension_testclinic_limited)
+  if(WIN32 AND TARGET ${_target} AND TARGET libpython3-shared)
     # Ask CMake where the target's import library actually is instead of
     # reconstructing the path. Hardcoding ".../CMakeBuild/libpython/$<CONFIG>"
     # is only correct for multi-config generators, which append the
@@ -770,10 +838,11 @@ if(WIN32 AND TARGET extension_testcapi)
     # generators (Ninja, NMake Makefiles) do not, and libpython3-shared sets no
     # ARCHIVE_OUTPUT_DIRECTORY, so python3.lib lands directly in the libpython
     # binary directory -- one level above where the $<CONFIG> form looked.
-    target_link_directories(extension_testcapi PRIVATE $<TARGET_LINKER_FILE_DIR:libpython3-shared>)
+    target_link_directories(${_target} PRIVATE $<TARGET_LINKER_FILE_DIR:libpython3-shared>)
     # Ensure import library is generated before linking the extension
-    add_dependencies(extension_testcapi libpython3-shared)
-endif()
+    add_dependencies(${_target} libpython3-shared)
+  endif()
+endforeach()
 
 # Add target to run "Argument Clinic" over all source files
 add_custom_target(clinic

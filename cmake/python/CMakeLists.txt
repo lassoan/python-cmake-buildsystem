@@ -15,7 +15,20 @@ add_definitions(-DPy_BUILD_CORE)
 if(BUILD_LIBPYTHON_SHARED)
     target_link_libraries(python libpython-shared)
 else()
-    target_link_libraries(python libpython-static)
+    if(WIN32)
+        target_link_libraries(python libpython-static)
+    else()
+        # Link all the objects of the static libpython, like CPython does, so that
+        # extension modules can use symbols the executable itself does not reference
+        # (e.g. "_PyInterpreterConfig_InitFromDict" used by "_interpreters" in
+        # Python >= 3.13).
+        if(APPLE)
+            target_link_libraries(python libpython-static)
+            target_link_options(python PRIVATE "LINKER:-force_load,$<TARGET_FILE:libpython-static>")
+        else()
+            target_link_libraries(python -Wl,--whole-archive libpython-static -Wl,--no-whole-archive)
+        endif()
+    endif()
     set_target_properties(python PROPERTIES
         COMPILE_DEFINITIONS Py_NO_ENABLE_SHARED
         ENABLE_EXPORTS ON
@@ -62,6 +75,45 @@ set_property(GLOBAL APPEND PROPERTY PYTHON_TARGETS python)
 
 install(TARGETS python EXPORT PythonTargets RUNTIME DESTINATION ${BIN_INSTALL_DIR} COMPONENT Runtime)
 
+# On Windows, build "pythonw.exe", the interpreter without a console window. It is
+# used by the GUI launchers (e.g. "venvwlauncher.exe" runs "pythonw.exe" starting
+# with Python 3.13).
+if(MSVC AND EXISTS ${SRC_DIR}/PC/WinMain.c)
+    add_executable(pythonw WIN32 ${SRC_DIR}/PC/WinMain.c)
+    set_property(TARGET pythonw PROPERTY RUNTIME_OUTPUT_DIRECTORY ${BIN_BUILD_DIR})
+    target_compile_definitions(pythonw PRIVATE Py_BUILD_CORE)
+    if(BUILD_LIBPYTHON_SHARED)
+        target_link_libraries(pythonw libpython-shared)
+    else()
+        target_link_libraries(pythonw libpython-static)
+        target_compile_definitions(pythonw PRIVATE Py_NO_ENABLE_SHARED)
+    endif()
+    set_target_properties(pythonw PROPERTIES LINK_FLAGS /STACK:2000000)
+    if(_python_manifest)
+        target_sources(pythonw PRIVATE "${_python_manifest}")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY PYTHON_TARGETS pythonw)
+    install(TARGETS pythonw EXPORT PythonTargets RUNTIME DESTINATION ${BIN_INSTALL_DIR} COMPONENT Runtime)
+
+    # In free-threaded builds, CPython names the executables "python3.Xt.exe" and
+    # "pythonw3.Xt.exe", which the venv launchers run (see "Lib/venv/__init__.py").
+    # Copies named "python.exe" and "pythonw.exe" are also provided.
+    if(WITH_FREE_THREADING)
+        foreach(_target IN ITEMS python pythonw)
+            set_target_properties(${_target} PROPERTIES
+                OUTPUT_NAME ${_target}${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}t)
+            add_custom_command(TARGET ${_target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:${_target}>
+                    $<TARGET_FILE_DIR:${_target}>/${_target}.exe
+                COMMENT "Copying ${_target}${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}t to ${_target}"
+                )
+            install(PROGRAMS $<TARGET_FILE_DIR:${_target}>/${_target}.exe
+                DESTINATION ${BIN_INSTALL_DIR} COMPONENT Runtime)
+        endforeach()
+    endif()
+endif()
+
 # See "is_python_build()" in sysconfig.py
 add_custom_command(TARGET python PRE_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/Modules
@@ -73,9 +125,17 @@ if(WIN32)
     # See "get_config_h_filename()" in sysconfig.py
     add_custom_command(TARGET python POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SRC_DIR}/PC/pyconfig.h ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC/pyconfig.h
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PYCONFIG_BUILD_DIR}/pyconfig.h ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/PC/pyconfig.h
         COMMENT "Copying 'pyconfig.h' to '${BIN_INSTALL_DIR}/${CMAKE_CFG_INTDIR}/PC'"
         )
+    if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+        # Starting with Python 3.13, "get_config_h_filename()" looks for it
+        # along side the executable in a build tree.
+        add_custom_command(TARGET python POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PYCONFIG_BUILD_DIR}/pyconfig.h ${BIN_BUILD_DIR}/${CMAKE_CFG_INTDIR}/pyconfig.h
+            COMMENT "Copying 'pyconfig.h' to '${BIN_INSTALL_DIR}/${CMAKE_CFG_INTDIR}'"
+            )
+    endif()
 endif()
 
 if(UNIX)
@@ -86,25 +146,65 @@ if(UNIX)
         set(MULTIARCH "")
         set(_sysconfigdata_py "_sysconfigdata_${ABIFLAGS}_${PY_PLATFORM}_${MULTIARCH}.py")
     endif()
-    add_custom_command(
-        OUTPUT ${BIN_BUILD_DIR}/pybuilddir.txt ${EXTENSION_BUILD_DIR}/${_sysconfigdata_py}
-        COMMAND ${PYTHON_WRAPPER_COMMAND}
+    set(_generate_posix_vars_command
+        ${PYTHON_WRAPPER_COMMAND}
           ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:python> -E -S -m sysconfig --generate-posix-vars
-        COMMAND ${CMAKE_COMMAND}
-          -DBIN_BUILD_DIR:PATH=${BIN_BUILD_DIR}
-          -DSYSCONFIGDATA_PY:STRING=${_sysconfigdata_py}
-          -DPYTHON_BINARY_DIR:PATH=${PROJECT_BINARY_DIR}
-          -DEXTENSION_INSTALL_DIR:PATH=${EXTENSION_INSTALL_DIR}
-          -P ${PROJECT_SOURCE_DIR}/cmake/UpdateSysconfig.cmake
+        )
+    set(_update_sysconfig_args
+        -DBIN_BUILD_DIR:PATH=${BIN_BUILD_DIR}
+        -DSYSCONFIGDATA_PY:STRING=${_sysconfigdata_py}
+        -DPYTHON_BINARY_DIR:PATH=${PROJECT_BINARY_DIR}
+        -DEXTENSION_INSTALL_DIR:PATH=${EXTENSION_INSTALL_DIR}
+        )
+    set(_sysconfig_outputs ${BIN_BUILD_DIR}/pybuilddir.txt ${EXTENSION_BUILD_DIR}/${_sysconfigdata_py})
+    set(_extra_commands)
+    if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+        # Python 3.14 also generates the configuration variables as JSON. Since the
+        # first run of "--generate-posix-vars" happens before "pybuilddir.txt" exists,
+        # its values do not correspond to the build tree. Generate them again.
+        set(_sysconfig_vars_json "_sysconfig_vars_${ABIFLAGS}_${PY_PLATFORM}_${MULTIARCH}.json")
+        list(APPEND _sysconfig_outputs ${EXTENSION_BUILD_DIR}/${_sysconfig_vars_json})
+        list(APPEND _update_sysconfig_args
+          -DSYSCONFIG_VARS_JSON:STRING=${_sysconfig_vars_json})
+    endif()
+    # The -D options must precede -P
+    set(_update_sysconfig_command
+        ${CMAKE_COMMAND} ${_update_sysconfig_args} -P ${PROJECT_SOURCE_DIR}/cmake/UpdateSysconfig.cmake
+        )
+    if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+        # Build details (PEP 739), looked up in the directory listed in
+        # "pybuilddir.txt" relative to the build directory of the executable.
+        set(_build_details_json ${BIN_BUILD_DIR}/${EXTENSION_INSTALL_DIR}/build-details.json)
+        list(APPEND _sysconfig_outputs ${_build_details_json})
+        set(_extra_commands
+          COMMAND ${_generate_posix_vars_command}
+          COMMAND ${_update_sysconfig_command}
+          COMMAND ${CMAKE_COMMAND} -E make_directory ${BIN_BUILD_DIR}/${EXTENSION_INSTALL_DIR}
+          COMMAND ${PYTHON_WRAPPER_COMMAND}
+            ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:python> -E
+              ${SRC_DIR}/Tools/build/generate-build-details.py ${_build_details_json}
+          )
+    endif()
+    add_custom_command(
+        OUTPUT ${_sysconfig_outputs}
+        COMMAND ${_generate_posix_vars_command}
+        COMMAND ${_update_sysconfig_command}
+        ${_extra_commands}
         COMMENT "Relocate ${_sysconfigdata_py} and update pybuilddir.txt"
         WORKING_DIRECTORY ${BIN_BUILD_DIR}
         DEPENDS python
         )
     add_custom_target(update_sysconfig ALL
-        DEPENDS ${BIN_BUILD_DIR}/pybuilddir.txt ${EXTENSION_BUILD_DIR}/${_sysconfigdata_py}
+        DEPENDS ${_sysconfig_outputs}
         )
     install(FILES ${EXTENSION_BUILD_DIR}/${_sysconfigdata_py}
         DESTINATION ${PYTHONHOME}/)
+    if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+        install(FILES
+            ${EXTENSION_BUILD_DIR}/${_sysconfig_vars_json}
+            ${_build_details_json}
+            DESTINATION ${PYTHONHOME}/)
+    endif()
 endif()
 
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)

@@ -36,7 +36,41 @@ if(PY_VERSION VERSION_GREATER_EQUAL "3.9")
   set(build_venvlauncher 1)
 endif()
 
-if(build_venvlauncher)
+if(build_venvlauncher AND PY_VERSION VERSION_GREATER_EQUAL "3.13")
+  # Starting with Python 3.13, the venv launchers are implemented in "PC/venvlauncher.c"
+  # and run the executable named EXENAME found in the "home" directory of "pyvenv.cfg".
+  # In free-threaded builds, they are named "venvlaunchert.exe" and "venvwlaunchert.exe"
+  # and run "python3.Xt.exe" and "pythonw3.Xt.exe" (see "Lib/venv/__init__.py").
+  set(_exe_suffix "")
+  set(_launcher_suffix "")
+  if(WITH_FREE_THREADING)
+    set(_exe_suffix "${PY_VERSION_MAJOR}.${PY_VERSION_MINOR}t")
+    set(_launcher_suffix "t")
+  endif()
+  foreach(_kind IN ITEMS console windows)
+    if(_kind STREQUAL "console")
+      set(target_name "venvlauncher")
+      set(_exe_name "python${_exe_suffix}")
+      _add_executable_without_windows(${target_name} ${SRC_DIR}/PC/venvlauncher.c ${SRC_DIR}/PC/pylauncher.rc)
+      target_compile_definitions(${target_name} PRIVATE _CONSOLE PY_ICON)
+    else()
+      set(target_name "venvwlauncher")
+      set(_exe_name "pythonw${_exe_suffix}")
+      add_executable(${target_name} WIN32 ${SRC_DIR}/PC/venvlauncher.c ${SRC_DIR}/PC/pylauncher.rc)
+      target_compile_definitions(${target_name} PRIVATE _WINDOWS PYW_ICON)
+    endif()
+    target_include_directories(${target_name} PRIVATE ${SRC_DIR}/PC/)
+    target_link_libraries(${target_name} PRIVATE pathcch)
+    target_compile_definitions(${target_name}
+      PRIVATE
+        _UNICODE
+        "EXENAME=L\"${_exe_name}.exe\"" # No "_d" suffix is used for debug builds
+        FIELD3=${PY_FIELD3_VALUE}
+    )
+    set_target_properties(${target_name} PROPERTIES OUTPUT_NAME ${target_name}${_launcher_suffix})
+    list(APPEND launcher_targets ${target_name})
+  endforeach()
+elseif(build_venvlauncher)
   set(target_sources
     ${SRC_DIR}/PC/launcher.c
     ${SRC_DIR}/PC/pylauncher.rc

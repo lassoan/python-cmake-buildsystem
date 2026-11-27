@@ -81,13 +81,14 @@ INCLUDEDIR=	${prefix}/include
 CONFINCLUDEDIR=	$(exec_prefix)/include
 SCRIPTDIR=	$(prefix)/lib
 ABIFLAGS=	@ABIFLAGS@
+ABI_THREAD=	@ABI_THREAD@
 
 # Detailed destination directories
-BINLIBDEST=	$(LIBDIR)/python$(VERSION)
-LIBDEST=	$(SCRIPTDIR)/python$(VERSION)
+BINLIBDEST=	$(LIBDIR)/python$(VERSION)$(ABI_THREAD)
+LIBDEST=	$(SCRIPTDIR)/python$(VERSION)$(ABI_THREAD)
 INCLUDEPY=	$(INCLUDEDIR)/python$(LDVERSION)
 CONFINCLUDEPY=	$(CONFINCLUDEDIR)/python$(LDVERSION)
-LIBP=		$(LIBDIR)/python$(VERSION)
+LIBP=		$(LIBDIR)/python$(VERSION)$(ABI_THREAD)
 
 # Symbols used for using shared libraries
 SHLIB_SUFFIX=	.so

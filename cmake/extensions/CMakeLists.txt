@@ -16,6 +16,14 @@ set(IS_PY_LESS_3_12 0)
 if(PY_VERSION VERSION_LESS "3.12")
     set(IS_PY_LESS_3_12 1)
 endif()
+set(IS_PY_LESS_3_13 0)
+if(PY_VERSION VERSION_LESS "3.13")
+    set(IS_PY_LESS_3_13 1)
+endif()
+set(IS_PY_LESS_3_14 0)
+if(PY_VERSION VERSION_LESS "3.14")
+    set(IS_PY_LESS_3_14 1)
+endif()
 
 set(IS_PY3_3_OR_GREATER 0)
 if(PY_VERSION VERSION_GREATER_EQUAL "3.3")
@@ -49,10 +57,20 @@ set(IS_PY3_12_OR_GREATER 0)
 if(PY_VERSION VERSION_GREATER_EQUAL "3.12")
     set(IS_PY3_12_OR_GREATER 1)
 endif()
+set(IS_PY3_13_OR_GREATER 0)
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    set(IS_PY3_13_OR_GREATER 1)
+endif()
+set(IS_PY3_14_OR_GREATER 0)
+if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+    set(IS_PY3_14_OR_GREATER 1)
+endif()
 
 add_python_extension(array ${WIN32_BUILTIN} SOURCES arraymodule.c)
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(audioop ${WIN32_BUILTIN}
     REQUIRES
+        IS_PY_LESS_3_13
         HAVE_LIBM
     SOURCES
         audioop.c
@@ -79,8 +97,10 @@ set(crypt_NAME _crypt)
 if(PY_VERSION VERSION_LESS 3.3)
     set(crypt_NAME crypt)
 endif()
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(${crypt_NAME}
     REQUIRES
+        IS_PY_LESS_3_13
         HAVE_LIBCRYPT
     SOURCES
         ${crypt_NAME}module.c
@@ -91,7 +111,12 @@ add_python_extension(${crypt_NAME}
 add_python_extension(_csv ${WIN32_BUILTIN} SOURCES _csv.c)
 add_python_extension(_ctypes_test NEVER_BUILTIN REQUIRES HAVE_LIBM SOURCES _ctypes/_ctypes_test.c LIBRARIES ${M_LIBRARIES})
 
-add_python_extension(_datetime ${WIN32_BUILTIN}
+# Built-in starting with Python 3.14
+set(_datetime_BUILTIN ${WIN32_BUILTIN})
+if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+    set(_datetime_BUILTIN BUILTIN)
+endif()
+add_python_extension(_datetime ${_datetime_BUILTIN}
     REQUIRES
         HAVE_LIBM
     SOURCES
@@ -185,11 +210,64 @@ add_python_extension(_testcapi NEVER_BUILTIN
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/bytearray.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/eval.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/heaptype_relative.c>
-        $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/import.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/pyos.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/pytime.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/sys.c>
         $<$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.12>:_testcapi/vectorcall_limited.c>
+
+        # Introduced in Python 3.12, removed in 3.13 and re-introduced in 3.14
+        $<$<NOT:$<VERSION_EQUAL:${PY_VERSION_MAJOR}.${PY_VERSION_MINOR},3.13>>:$<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:_testcapi/import.c>>
+
+        # Introduced in Python 3.13
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/hash.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/monitoring.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/object.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/pyatomic.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/time.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testcapi/weakref.c>
+
+        # Introduced in Python 3.14
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testcapi/config.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testcapi/frame.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testcapi/function.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testcapi/type.c>
+)
+
+# Introduced in Python 3.13
+add_python_extension(_testlimitedcapi NEVER_BUILTIN
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _testlimitedcapi.c
+        _testlimitedcapi/abstract.c
+        _testlimitedcapi/bytearray.c
+        _testlimitedcapi/bytes.c
+        _testlimitedcapi/capsule.c
+        _testlimitedcapi/complex.c
+        _testlimitedcapi/dict.c
+        _testlimitedcapi/eval.c
+        _testlimitedcapi/file.c
+        _testlimitedcapi/float.c
+        _testlimitedcapi/heaptype_relative.c
+        _testlimitedcapi/import.c
+        _testlimitedcapi/list.c
+        _testlimitedcapi/long.c
+        _testlimitedcapi/object.c
+        _testlimitedcapi/pyos.c
+        _testlimitedcapi/run.c
+        _testlimitedcapi/set.c
+        _testlimitedcapi/slice.c
+        _testlimitedcapi/sys.c
+        _testlimitedcapi/tuple.c
+        _testlimitedcapi/unicode.c
+        _testlimitedcapi/vectorcall_limited.c
+        _testlimitedcapi/weakref.c
+
+        # Introduced in Python 3.14
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testlimitedcapi/build.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testlimitedcapi/codec.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testlimitedcapi/type.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testlimitedcapi/version.c>
 )
 
 set(thread_REQUIRES)
@@ -236,7 +314,12 @@ add_python_extension(faulthandler ALWAYS_BUILTIN
     REQUIRES IS_PY3_3_OR_GREATER
     SOURCES faulthandler.c
 )
-add_python_extension(_opcode ${WIN32_BUILTIN}
+# Built-in starting with Python 3.14
+set(_opcode_BUILTIN ${WIN32_BUILTIN})
+if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+    set(_opcode_BUILTIN BUILTIN)
+endif()
+add_python_extension(_opcode ${_opcode_BUILTIN}
     REQUIRES IS_PY3_4_OR_GREATER
     SOURCES _opcode.c
 )
@@ -310,16 +393,15 @@ add_python_extension(_asyncio
         _asynciomodule.c
 )
 # blake module
-set(_blake2_SOURCES
-    _blake2/blake2module.c
-    _blake2/blake2b_impl.c
-    _blake2/blake2s_impl.c
-)
+# Starting with Python 3.14, it is based on HACL* (see below)
 add_python_extension(_blake2 ${WIN32_BUILTIN}
     REQUIRES
         IS_PY3_6_OR_GREATER
+        IS_PY_LESS_3_14
     SOURCES
-        ${_blake2_SOURCES}
+        _blake2/blake2module.c
+        _blake2/blake2b_impl.c
+        _blake2/blake2s_impl.c
 )
 add_python_extension(_sha3 ${WIN32_BUILTIN}
     REQUIRES
@@ -346,8 +428,16 @@ add_python_extension(_abc BUILTIN
 add_python_extension(_contextvars ${WIN32_BUILTIN}
     REQUIRES
         IS_PY3_7_OR_GREATER
+        IS_PY_LESS_3_14
     SOURCES
         _contextvarsmodule.c
+)
+# Moved to "Python/_contextvars.c" in Python 3.14
+add_python_extension(_contextvars ALWAYS_BUILTIN
+    REQUIRES
+        IS_PY3_14_OR_GREATER
+    SOURCES
+        ${SRC_DIR}/Python/_contextvars.c
 )
 add_python_extension(_queue
     REQUIRES
@@ -380,8 +470,17 @@ add_python_extension(_testinternalcapi
         IS_PY3_8_OR_GREATER
     SOURCES
         _testinternalcapi.c
+
+        # Introduced in Python 3.13
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testinternalcapi/pytime.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testinternalcapi/set.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testinternalcapi/test_critical_sections.c>
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:_testinternalcapi/test_lock.c>
+
+        # Introduced in Python 3.14
+        $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.14>:_testinternalcapi/complex.c>
     DEFINITIONS
-        "PY3_DLLNAME=${_wide_char_modifier}\"python3$<$<CONFIG:Debug>:_d>\""
+        "PY3_DLLNAME=${_wide_char_modifier}\"${LIBPYTHON3}$<$<CONFIG:Debug>:_d>\""
 )
 
 # Python 3.9
@@ -409,12 +508,76 @@ add_python_extension(_testsinglephase BUILTIN
         _testsinglephase.c
 )
 
+# Python 3.13
+add_python_extension(_testclinic_limited
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _testclinic_limited.c
+)
+add_python_extension(_suggestions ALWAYS_BUILTIN
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _suggestions.c
+)
+add_python_extension(_sysconfig ALWAYS_BUILTIN
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _sysconfig.c
+)
+
+add_python_extension(_testexternalinspection
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+        IS_PY_LESS_3_14
+        BUILD_TESTING
+        UNIX
+    SOURCES
+        _testexternalinspection.c
+)
+
+# Python 3.14
+add_python_extension(_remote_debugging
+    REQUIRES
+        IS_PY3_14_OR_GREATER
+    SOURCES
+        _remote_debugging_module.c
+)
+add_python_extension(_types ALWAYS_BUILTIN
+    REQUIRES
+        IS_PY3_14_OR_GREATER
+    SOURCES
+        _typesmodule.c
+)
+
 # Python interface to subinterpreter C-API.
+# Renamed to _interpreters in Python 3.13
 add_python_extension(_xxsubinterpreters ${WIN32_BUILTIN}
     REQUIRES
         IS_PY3_8_OR_GREATER
+        IS_PY_LESS_3_13
     SOURCES
         _xxsubinterpretersmodule.c
+)
+add_python_extension(_interpreters ${WIN32_BUILTIN}
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _interpretersmodule.c
+)
+add_python_extension(_interpchannels ${WIN32_BUILTIN}
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _interpchannelsmodule.c
+)
+add_python_extension(_interpqueues ${WIN32_BUILTIN}
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _interpqueuesmodule.c
 )
 
 # UNIX-only extensions
@@ -433,8 +596,10 @@ if(TIRPC_LIBRARY AND TIRPC_RPC_INCLUDE_PATH)
         list(APPEND nis_LIBRARIES ${TIRPC_STATIC_LIBRARIES})
     endif()
 endif()
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(nis
     REQUIRES
+        IS_PY_LESS_3_13
         ${nis_REQUIRES}
     SOURCES
         nismodule.c
@@ -447,8 +612,10 @@ add_python_extension(nis
 add_python_extension(posix REQUIRES UNIX ALWAYS_BUILTIN SOURCES posixmodule.c DEFINITIONS Py_BUILD_CORE)
 add_python_extension(pwd REQUIRES UNIX BUILTIN SOURCES pwdmodule.c) # this is needed to find out the user's home dir if $HOME is not set
 add_python_extension(resource REQUIRES UNIX SOURCES resource.c)
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(spwd
     REQUIRES
+        IS_PY_LESS_3_13
         UNIX
         HAVE_GETSPNAM
         HAVE_GETSPENT
@@ -471,8 +638,10 @@ add_python_extension(_scproxy
 )
 
 # Linux-only extensions
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(ossaudiodev
     REQUIRES
+        IS_PY_LESS_3_13
         LINUX
     SOURCES
         ossaudiodev.c
@@ -494,8 +663,10 @@ add_python_extension(_posixshmem
 )
 
 # Windows-only extensions
+# Removed in Python 3.13 (PEP 594)
 add_python_extension(_msi
     REQUIRES
+        IS_PY_LESS_3_13
         WIN32
     SOURCES
         ${SRC_DIR}/PC/_msi.c
@@ -919,6 +1090,10 @@ else()
         expat/xmlrole.c
         expat/xmltok.c
         )
+    # Introduced in expat 2.7.2, bundled with Python >= 3.13
+    if(EXISTS "${SRC_DIR}/Modules/expat/xcs.c")
+        list(APPEND _pyexpat_SOURCES expat/xcs.c)
+    endif()
     if(UNIX)
         list(APPEND _pyexpat_definitions HAVE_EXPAT_CONFIG_H)
         # bpo-30947: Python uses best available entropy sources to
@@ -951,6 +1126,71 @@ endif()
 set(hacl_definitions)
 if(CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64EC")
     set(hacl_definitions _DISABLE_SOFTINTRIN_)
+endif()
+if(PY_VERSION VERSION_GREATER_EQUAL "3.14" AND (LINUX OR ANDROID) AND NOT HAVE_EXPLICIT_BZERO)
+    # Used by "_hacl/Lib_Memzero0.c"
+    list(APPEND hacl_definitions LINUX_NO_EXPLICIT_BZERO)
+endif()
+
+# Starting with Python 3.14, the BLAKE2 implementation of HACL* is used. Its SIMD
+# variants are compiled into an object library because they require specific
+# compiler flags, and source file properties set here would not be visible when
+# the extensions are built into libpython.
+set(hacl_simd_definitions)
+set(hacl_blake2_simd_objects)
+if(PY_VERSION VERSION_GREATER_EQUAL "3.14")
+    set(_hacl_simd128_flags)
+    set(_hacl_simd256_flags)
+    if(MSVC)
+        if(CMAKE_C_COMPILER_ARCHITECTURE_ID STREQUAL "x64")
+            set(_hacl_simd128_flags /arch:AVX)
+            set(_hacl_simd256_flags /arch:AVX2)
+        endif()
+    elseif(NOT CMAKE_OSX_ARCHITECTURES MATCHES ";"
+           # The SIMD files use aligned_alloc, which is not available on older versions of Android.
+           AND NOT (ANDROID AND ANDROID_PLATFORM_LEVEL LESS 28))
+        include(CheckCCompilerFlag)
+        check_c_compiler_flag("-msse -msse2 -msse3 -msse4.1 -msse4.2" HAVE_HACL_SIMD128_FLAGS)
+        check_c_compiler_flag("-mavx2" HAVE_HACL_SIMD256_FLAGS)
+        if(HAVE_HACL_SIMD128_FLAGS)
+            set(_hacl_simd128_flags -msse -msse2 -msse3 -msse4.1 -msse4.2)
+        endif()
+        if(HAVE_HACL_SIMD256_FLAGS)
+            set(_hacl_simd256_flags -mavx2)
+        endif()
+    endif()
+    set(_hacl_simd_sources)
+    if(_hacl_simd128_flags)
+        set(_src ${SRC_DIR}/Modules/_hacl/Hacl_Hash_Blake2s_Simd128.c)
+        set_source_files_properties(${_src} PROPERTIES
+            COMPILE_OPTIONS "${_hacl_simd128_flags}"
+            COMPILE_DEFINITIONS HACL_CAN_COMPILE_VEC128)
+        list(APPEND _hacl_simd_sources ${_src})
+        list(APPEND hacl_simd_definitions _Py_HACL_CAN_COMPILE_VEC128=1)
+    endif()
+    if(_hacl_simd256_flags)
+        set(_src ${SRC_DIR}/Modules/_hacl/Hacl_Hash_Blake2b_Simd256.c)
+        set_source_files_properties(${_src} PROPERTIES
+            COMPILE_OPTIONS "${_hacl_simd256_flags}"
+            COMPILE_DEFINITIONS HACL_CAN_COMPILE_VEC256)
+        list(APPEND _hacl_simd_sources ${_src})
+        list(APPEND hacl_simd_definitions _Py_HACL_CAN_COMPILE_VEC256=1)
+    endif()
+    message(STATUS "HACL* BLAKE2 SIMD implementations: ${hacl_simd_definitions}")
+    if(_hacl_simd_sources)
+        add_library(hacl_blake2_simd OBJECT ${_hacl_simd_sources})
+        target_include_directories(hacl_blake2_simd PRIVATE
+            ${SRC_DIR}/Modules/_hacl
+            ${SRC_DIR}/Modules/_hacl/include
+        )
+        target_compile_definitions(hacl_blake2_simd PRIVATE
+            ${hacl_definitions}
+            $<$<BOOL:${UNIX}>:_BSD_SOURCE>
+            $<$<BOOL:${UNIX}>:_DEFAULT_SOURCE>
+        )
+        set_target_properties(hacl_blake2_simd PROPERTIES POSITION_INDEPENDENT_CODE ON)
+        set(hacl_blake2_simd_objects $<TARGET_OBJECTS:hacl_blake2_simd>)
+    endif()
 endif()
 
 # We always compile these even when OpenSSL is available (issue #14693).
@@ -1020,6 +1260,50 @@ add_python_extension(_sha3 ${WIN32_BUILTIN}
         $<$<BOOL:${UNIX}>:_BSD_SOURCE>
         $<$<BOOL:${UNIX}>:_DEFAULT_SOURCE>
 )
+
+# Python 3.14
+set(hacl_blake2_sources
+    _hacl/Hacl_Hash_Blake2b.c
+    _hacl/Hacl_Hash_Blake2s.c
+    _hacl/Lib_Memzero0.c
+    ${hacl_blake2_simd_objects}
+)
+add_python_extension(_blake2 ${WIN32_BUILTIN}
+    REQUIRES
+        IS_PY3_14_OR_GREATER
+    SOURCES
+        blake2module.c
+        ${hacl_blake2_sources}
+    INCLUDEDIRS
+        ${SRC_DIR}/Modules/_hacl
+        ${SRC_DIR}/Modules/_hacl/include
+    DEFINITIONS
+        ${hacl_definitions}
+        ${hacl_simd_definitions}
+        $<$<BOOL:${UNIX}>:_BSD_SOURCE>
+        $<$<BOOL:${UNIX}>:_DEFAULT_SOURCE>
+)
+add_python_extension(_hmac ${WIN32_BUILTIN}
+    REQUIRES
+        IS_PY3_14_OR_GREATER
+    SOURCES
+        hmacmodule.c
+        _hacl/Hacl_HMAC.c
+        _hacl/Hacl_Streaming_HMAC.c
+        _hacl/Hacl_Hash_MD5.c
+        _hacl/Hacl_Hash_SHA1.c
+        _hacl/Hacl_Hash_SHA2.c
+        _hacl/Hacl_Hash_SHA3.c
+        ${hacl_blake2_sources}
+    INCLUDEDIRS
+        ${SRC_DIR}/Modules/_hacl
+        ${SRC_DIR}/Modules/_hacl/include
+    DEFINITIONS
+        ${hacl_definitions}
+        ${hacl_simd_definitions}
+        $<$<BOOL:${UNIX}>:_BSD_SOURCE>
+        $<$<BOOL:${UNIX}>:_DEFAULT_SOURCE>
+)
 # Introduced in Python 3.11
 add_python_extension(_tokenize ALWAYS_BUILTIN
     REQUIRES
@@ -1033,9 +1317,11 @@ add_python_extension(_typing ALWAYS_BUILTIN
     SOURCES
         _typingmodule.c
 )
+# Renamed to _interpchannels in Python 3.13
 add_python_extension(_xxinterpchannels ALWAYS_BUILTIN
     REQUIRES
         IS_PY3_12_OR_GREATER
+        IS_PY_LESS_3_13
     SOURCES
         _xxinterpchannelsmodule.c
 )
@@ -1122,6 +1408,17 @@ add_python_extension(_lzma
     DEFINITIONS MODULE_NAME="lzma" LZMA_API_STATIC=1
     INCLUDEDIRS ${LZMA_INCLUDE_PATH}
     LIBRARIES ${LZMA_LIBRARY}
+)
+# zstd module was introduced in Python 3.14
+add_python_extension(_zstd
+    REQUIRES ZSTD_INCLUDE_PATH ZSTD_LIBRARY HAVE_LIBZSTD_1_4_5 IS_PY3_14_OR_GREATER
+    SOURCES
+        _zstd/_zstdmodule.c
+        _zstd/compressor.c
+        _zstd/decompressor.c
+        _zstd/zstddict.c
+    INCLUDEDIRS ${ZSTD_INCLUDE_PATH}
+    LIBRARIES ${ZSTD_LIBRARY}
 )
 set(readline_DEFINITIONS "")
 if(USE_LIBEDIT)

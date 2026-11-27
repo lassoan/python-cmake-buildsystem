@@ -216,6 +216,15 @@ options on the commandline with `-DOPTION=VALUE`, or use the "ccmake" gui.
   WITH_TRACE_REFS              (only for python3.8 and above, default to OFF)
     Enable tracing references for debugging purpose
 
+  WITH_FREE_THREADING          (only for python3.13 and above, default to OFF)
+    Build the free-threaded version of Python, without the global interpreter
+    lock (PEP 703). The ABI flags include "t" (e.g. "cpython-313t"), the standard
+    library is installed in "lib/python3.13t" on Unix, and the library is named
+    "python313t.dll" on Windows. Requires WITH_MIMALLOC.
+
+  WITH_MIMALLOC                (only for python3.13 and above, default to ON)
+    Use the mimalloc memory allocator. It is always used on Windows.
+
   WITH_SSL_DEFAULT_SUITES      (only for python3.7 and above, default to "python")
     Override default cipher suites string:
     * python: use Python's preferred selection (default)
