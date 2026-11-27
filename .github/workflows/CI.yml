@@ -169,11 +169,19 @@ jobs:
             name-suffix: "-freethreading"
             extra-cache: "WITH_FREE_THREADING:BOOL=ON"
           # ARM64EC (x64 compatible code running natively on ARM64) is supported
-          # for Python 3.12 (see patches/3.12). ARM64EC binaries can only run on
+          # for Python >= 3.12 (see patches/3.1x). ARM64EC binaries can only run on
           # Windows ARM64.
           - runs-on: windows-11-arm
             python-arch: ARM64EC
             python-version: 3.12.10
+            generator: "Visual Studio 18 2026"
+          - runs-on: windows-11-arm
+            python-arch: ARM64EC
+            python-version: 3.13.18
+            generator: "Visual Studio 18 2026"
+          - runs-on: windows-11-arm
+            python-arch: ARM64EC
+            python-version: 3.14.10
             generator: "Visual Studio 18 2026"
 
     name: python-${{ matrix.python-version }}-windows-${{ matrix.python-arch }}${{ matrix.name-suffix }}
@@ -258,6 +266,28 @@ jobs:
         Expand-Archive $archive -DestinationPath .
         Rename-Item "cpython-bin-deps-openssl-bin-$env:OPENSSL_BIN_VERSION" openssl-bin
 
+    # Starting with Python 3.8, the _ctypes module requires libffi on Windows.
+    # Use the libffi of CPython (see PCbuild/get_externals.bat): 3.3.0 for
+    # Python 3.8 to 3.10, and 3.4.4 for later versions. It has no ARM64EC
+    # build, but ARM64EC binaries can use its x64 build.
+    - name: Download the libffi of CPython
+      shell: pwsh
+      env:
+        LIBFFI_VERSION: ${{ (startsWith(matrix.python-version, '3.8.') || startsWith(matrix.python-version, '3.9.') || startsWith(matrix.python-version, '3.10.')) && '3.3.0' || '3.4.4' }}
+      run: |
+        $sha256 = @{
+          "3.3.0" = "69e3f7235108a75033cb9325a0a3535ba271d144ec66fccefe134eda27d7bcfe"
+          "3.4.4" = "681c0e6306b4bcb54ecce8305f67ca88ab03be922b6c4dcfd18240ad46e357d8"
+        }[$env:LIBFFI_VERSION]
+        $archive = "libffi-$env:LIBFFI_VERSION.zip"
+        Invoke-WebRequest -OutFile $archive `
+          "https://github.com/python/cpython-bin-deps/archive/refs/tags/libffi-$env:LIBFFI_VERSION.zip"
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $sha256) {
+          throw "Unexpected SHA256 of $archive"
+        }
+        Expand-Archive $archive -DestinationPath .
+        Rename-Item "cpython-bin-deps-libffi-$env:LIBFFI_VERSION" libffi-bin
+
     - name: Download dashboard script
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -274,6 +304,7 @@ jobs:
         GENERATOR: ${{ matrix.generator }}
         PLATFORM: ${{ matrix.python-arch }}
         DASHBOARD_EXTRA_CACHE: ${{ matrix.extra-cache }}
+        LIBFFI_ROOT_DIR: ${{ format('{0}\libffi-bin\{1}', github.workspace, matrix.python-arch == 'ARM64' && 'arm64' || 'amd64') }}
         OPENSSL_ROOT_DIR: ${{ matrix.python-arch == 'ARM64EC' && format('{0}\openssl-install', github.workspace) || matrix.python-arch == 'x64' && format('{0}\openssl-bin\amd64', github.workspace) || '' }}
 
     # The dashboard script reports build and test results to CDash without

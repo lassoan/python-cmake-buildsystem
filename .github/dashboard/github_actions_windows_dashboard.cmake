@@ -64,6 +64,17 @@ if(NOT "$ENV{OPENSSL_ROOT_DIR}" STREQUAL "")
 ")
 endif()
 
+# Use the libffi provided by the workflow (see CI.yml), if any: a directory
+# with "include/ffi.h" and "libffi-N.lib", like the libffi of CPython.
+if(NOT "$ENV{LIBFFI_ROOT_DIR}" STREQUAL "")
+  file(TO_CMAKE_PATH "$ENV{LIBFFI_ROOT_DIR}" _libffi_root_dir)
+  file(GLOB _libffi_library "${_libffi_root_dir}/libffi-*.lib")
+  string(APPEND dashboard_cache "LibFFI_INCLUDE_DIR:PATH=${_libffi_root_dir}/include
+LibFFI_LIBRARY:FILEPATH=${_libffi_library}
+COPY_LibFFI_DLLS:BOOL=ON
+")
+endif()
+
 # Additional cache entries (e.g. "WITH_FREE_THREADING:BOOL=ON"), one per line
 if(NOT "$ENV{DASHBOARD_EXTRA_CACHE}" STREQUAL "")
   string(APPEND dashboard_cache "$ENV{DASHBOARD_EXTRA_CACHE}

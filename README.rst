@@ -60,7 +60,7 @@ How to use this buildsystem:
 .. note::
 
   On Windows ARM64, Python can also be built as ARM64EC (``-A ARM64EC``,
-  supported for Python 3.12). An ARM64EC Python runs natively, identifies
+  supported for Python 3.12 and later). An ARM64EC Python runs natively, identifies
   itself as ``win-amd64``, and can load x64 extension modules (for example
   pre-built x64 wheels), which run emulated. It cannot load ARM64 extension
   modules. Libraries linked into Python must be ARM64EC or x64: libffi has no
