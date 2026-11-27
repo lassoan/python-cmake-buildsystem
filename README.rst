@@ -245,8 +245,9 @@ options on the commandline with `-DOPTION=VALUE`, or use the "ccmake" gui.
     Associated python extensions are: CURSES, CURSES_PANEL, READLINE
     Following CMake variables can manually be set: CURSES_LIBRARIES, PANEL_LIBRARIES
 
-  USE_SYSTEM_EXPAT=ON|OFF       (defaults to ON)
-    If set to OFF, no attempt to detect Expat libraries will be done.
+  USE_SYSTEM_EXPAT=ON|OFF       (defaults to OFF)
+    If set to OFF, no attempt to detect Expat libraries will be done and the
+    Expat library bundled with Python is used, like CPython does by default.
     Associated python extensions are: ELEMENTTREE, PYEXPAT
     Following CMake variables can manually be set: EXPAT_LIBRARIES, EXPAT_INCLUDE_DIRS
 
