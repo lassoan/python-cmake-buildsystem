@@ -64,6 +64,15 @@ if(NOT "$ENV{OPENSSL_ROOT_DIR}" STREQUAL "")
 ")
 endif()
 
+# Use the static zlib provided by the workflow (see CI.yml), if any. Python < 3.7
+# is built with the zlib bundled in its sources on Windows (USE_BUILTIN_ZLIB).
+if(NOT "$ENV{ZLIB_ROOT_DIR}" STREQUAL "" AND PY_VERSION VERSION_GREATER_EQUAL "3.7")
+  file(TO_CMAKE_PATH "$ENV{ZLIB_ROOT_DIR}" _zlib_root_dir)
+  string(APPEND dashboard_cache "ZLIB_INCLUDE_DIR:PATH=${_zlib_root_dir}/include
+ZLIB_LIBRARY:FILEPATH=${_zlib_root_dir}/lib/zlibstatic.lib
+")
+endif()
+
 # Use the libffi provided by the workflow (see CI.yml), if any: a directory
 # with "include/ffi.h" and "libffi-N.lib", like the libffi of CPython.
 if(NOT "$ENV{LIBFFI_ROOT_DIR}" STREQUAL "")

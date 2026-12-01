@@ -99,23 +99,36 @@ jobs:
         fetch-depth: 0
         path: src
 
+    # The x86 image builds 32-bit binaries, which require the i386 packages of the
+    # libraries. netbase provides /etc/services, required by test_socket.
     - name: Install dependencies
+      env:
+        PYTHON_ARCH: ${{ matrix.python-arch }}
       run: |
-        sudo apt-get update
-        sudo apt-get install -y \
-          libbz2-dev \
-          libdb-dev \
-          libffi-dev \
-          libgdbm-compat-dev \
-          libgdbm-dev \
-          liblzma-dev \
-          libncursesw5-dev \
-          libreadline-dev \
-          libsqlite3-dev \
-          libssl-dev \
-          libzstd-dev \
-          tcl-dev \
+        arch_suffix=""
+        if [ "$PYTHON_ARCH" = "x86" ]; then
+          sudo dpkg --add-architecture i386
+          arch_suffix=":i386"
+        fi
+        packages="
+          libbz2-dev
+          libdb-dev
+          libffi-dev
+          libgdbm-compat-dev
+          libgdbm-dev
+          liblzma-dev
+          libncursesw5-dev
+          libreadline-dev
+          libsqlite3-dev
+          libssl-dev
+          libzstd-dev
+          tcl-dev
           tk-dev
+          uuid-dev
+          zlib1g-dev
+        "
+        sudo apt-get update
+        sudo apt-get install -y netbase $(for p in $packages; do echo "$p$arch_suffix"; done)
 
     - name: Download dashboard script
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,7 +142,8 @@ jobs:
       run: ctest --timeout 360 -S src/.github/dashboard/github_actions_linux_dashboard.cmake -VV
       env:
         PY_VERSION: ${{ matrix.python-version }}
-        DASHBOARD_EXTRA_CACHE: ${{ matrix.extra-cache }}
+        # Look for the i386 libraries when building 32-bit binaries
+        DASHBOARD_EXTRA_CACHE: ${{ matrix.python-arch == 'x86' && 'CMAKE_LIBRARY_ARCHITECTURE:STRING=i386-linux-gnu' || matrix.extra-cache }}
 
   # Same builds as the "build-test-python-win" jobs of .circleci/config.yml,
   # with a newer version of Visual Studio.
@@ -266,6 +280,37 @@ jobs:
         Expand-Archive $archive -DestinationPath .
         Rename-Item "cpython-bin-deps-openssl-bin-$env:OPENSSL_BIN_VERSION" openssl-bin
 
+    # zlib is not available on the runners. Build the zlib of CPython (see
+    # PCbuild/get_externals.bat) as a static library for the target architecture.
+    - name: Restore the build of zlib
+      id: cache-zlib
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: zlib-install
+        key: zlib-1.3.1-windows-${{ matrix.python-arch }}-static
+
+    - name: Build zlib
+      if: steps.cache-zlib.outputs.cache-hit != 'true'
+      shell: pwsh
+      env:
+        ZLIB_VERSION: 1.3.1
+        ZLIB_SHA256: a8f166f0f819ff084042554f39d763c41de5f19f8e9cdc68bc3e7f373cfba036
+      run: |
+        $archive = "zlib-$env:ZLIB_VERSION.zip"
+        Invoke-WebRequest -OutFile $archive `
+          "https://github.com/python/cpython-source-deps/archive/refs/tags/zlib-$env:ZLIB_VERSION.zip"
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:ZLIB_SHA256) {
+          throw "Unexpected SHA256 of $archive"
+        }
+        Expand-Archive $archive -DestinationPath .
+        cmake -S "cpython-source-deps-zlib-$env:ZLIB_VERSION" -B zlib-build -G "${{ matrix.generator }}" -A ${{ matrix.python-arch }} `
+          "-DCMAKE_INSTALL_PREFIX=$env:GITHUB_WORKSPACE\zlib-install"
+        if ($LASTEXITCODE) { throw "Failed to configure zlib" }
+        cmake --build zlib-build --config Release
+        if ($LASTEXITCODE) { throw "Failed to build zlib" }
+        cmake --install zlib-build --config Release
+        if ($LASTEXITCODE) { throw "Failed to install zlib" }
+
     # Starting with Python 3.8, the _ctypes module requires libffi on Windows.
     # Use the libffi of CPython (see PCbuild/get_externals.bat): 3.3.0 for
     # Python 3.8 to 3.10, and 3.4.4 for later versions. It has no ARM64EC
@@ -304,6 +349,7 @@ jobs:
         GENERATOR: ${{ matrix.generator }}
         PLATFORM: ${{ matrix.python-arch }}
         DASHBOARD_EXTRA_CACHE: ${{ matrix.extra-cache }}
+        ZLIB_ROOT_DIR: ${{ format('{0}\zlib-install', github.workspace) }}
         LIBFFI_ROOT_DIR: ${{ format('{0}\libffi-bin\{1}', github.workspace, matrix.python-arch == 'ARM64' && 'arm64' || 'amd64') }}
         OPENSSL_ROOT_DIR: ${{ matrix.python-arch == 'ARM64EC' && format('{0}\openssl-install', github.workspace) || matrix.python-arch == 'x64' && format('{0}\openssl-bin\amd64', github.workspace) || '' }}
 
